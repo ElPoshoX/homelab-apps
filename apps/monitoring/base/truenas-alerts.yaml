@@ -7,7 +7,11 @@ spec:
     - name: truenas-health
       rules:
         - alert: TrueNasExporterDown
-          expr: absent(truenas_up{namespace="monitoring"}) or truenas_up{namespace="monitoring"} == 0
+          expr: |
+            absent(up{job="truenas-exporter"})
+            or up{job="truenas-exporter"} == 0
+            or absent(truenas_poll_last_success_timestamp_seconds{poll="pools"})
+            or time() - truenas_poll_last_success_timestamp_seconds{poll="pools"} > 300
           for: 5m
           labels:
             severity: critical
@@ -36,15 +40,25 @@ spec:
             summary: "TrueNAS disk {{ $labels.disk }} has new ZFS errors"
             description: "Disk {{ $labels.disk }} ({{ $labels.serial }}) in {{ $labels.pool }} recorded read, write, or checksum errors in the last hour."
 
-        - alert: TrueNasSystemAlert
-          expr: truenas_alerts_by_class{level=~"WARNING|ERROR|CRITICAL|ALERT|EMERGENCY"} > 0
+        - alert: TrueNasCriticalSystemAlert
+          expr: truenas_alerts_by_class{level=~"ERROR|CRITICAL|ALERT|EMERGENCY",class!~"Smartd|CertificateExpired"} > 0
+          for: 2m
+          labels:
+            severity: critical
+            service: truenas
+          annotations:
+            summary: "TrueNAS reports {{ $labels.class }}"
+            description: "TrueNAS has {{ $value }} active {{ $labels.level }} alert(s) of class {{ $labels.class }}. Inspect the alert details in TrueNAS."
+
+        - alert: TrueNasWarningSystemAlert
+          expr: truenas_alerts_by_class{level="WARNING",class!~"Smartd|CertificateExpired"} > 0
           for: 2m
           labels:
             severity: warning
             service: truenas
           annotations:
             summary: "TrueNAS reports {{ $labels.class }}"
-            description: "TrueNAS has {{ $value }} active {{ $labels.level }} alert(s) of class {{ $labels.class }}. Inspect the alert details in TrueNAS."
+            description: "TrueNAS has {{ $value }} active warning alert(s) of class {{ $labels.class }}. Inspect the alert details in TrueNAS."
 
         - alert: TrueNasSmartdStopped
           expr: truenas_service_running{service="smartd"} == 0
@@ -55,6 +69,16 @@ spec:
           annotations:
             summary: "TrueNAS SMART monitoring stopped"
             description: "smartd is not running, so disk self-tests and health monitoring may be incomplete."
+
+        - alert: TrueNasCertificateExpiring
+          expr: truenas_certificate_expiry_timestamp_seconds - time() < 604800
+          for: 15m
+          labels:
+            severity: warning
+            service: truenas
+          annotations:
+            summary: "TrueNAS certificate {{ $labels.certificate }} expires within seven days"
+            description: "Check the TrueNAS ACME renewal job before the certificate expires."
 
     - name: truenas-backups
       rules:

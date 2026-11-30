@@ -29,6 +29,10 @@ spec:
               value: truenas.elposhox.dev:444
             - name: TRUENAS_EXPORTER_USERNAME
               value: truenas_exporter
+            # These 25.04 API methods fail validation or require an unavailable role.
+            # Pool, alert, task, certificate, and disk collectors remain enabled.
+            - name: TRUENAS_EXPORTER_SKIP
+              value: system,snapshots,interfaces
             - name: TRUENAS_EXPORTER_API_KEY
               valueFrom:
                 secretKeyRef:
