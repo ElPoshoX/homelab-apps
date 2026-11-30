@@ -34,3 +34,6 @@ resources:
   - platform-alerts.yaml
   - argocd-service-monitor.yaml
   - core-dns-probe.yaml
+  - truenas-exporter-secret.yaml
+  - truenas-exporter.yaml
+  - truenas-alerts.yaml

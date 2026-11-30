@@ -136,7 +136,7 @@ alertmanager:
             send_resolved: true
             username: Kepler
             content: '{{ if eq .Status "firing" }}<@1261063491540746291>{{ end }}'
-            title: '{{ if eq .Status "firing" }}🚨 Firing{{ else }}✅ Resolved{{ end }} · {{ reReplaceAll "([a-z0-9])([A-Z])" "${1} ${2}" .CommonLabels.alertname }}{{ if gt (len .Alerts) 1 }} ({{ len .Alerts }}){{ end }}'
+            title: '{{ if eq .Status "firing" }}🚨 Firing{{ else }}✅ Resolved{{ end }} · {{ if .CommonAnnotations.summary }}{{ .CommonAnnotations.summary }}{{ else }}{{ reReplaceAll "([a-z0-9])([A-Z])" "${1} ${2}" .CommonLabels.alertname }}{{ end }}{{ if gt (len .Alerts) 1 }} ({{ len .Alerts }}){{ end }}'
             message: |-
               {{ if eq .Status "resolved" }}The alert condition has cleared.{{ else if .CommonAnnotations.description }}{{ .CommonAnnotations.description }}{{ else if .CommonAnnotations.summary }}{{ .CommonAnnotations.summary }}{{ else }}{{ len .Alerts }} alert(s) require attention.{{ end }}
 
