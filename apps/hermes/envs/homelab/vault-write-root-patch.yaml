@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+spec:
+  template:
+    spec:
+      containers:
+        - name: hermes
+          env:
+            # Keep the PVC writable; add only the already-mounted Obsidian vault.
+            - name: HERMES_WRITE_SAFE_ROOT
+              value: "/opt/data:/vault"
