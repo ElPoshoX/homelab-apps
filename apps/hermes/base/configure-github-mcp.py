@@ -55,7 +55,7 @@ for script in ("github-token-reminder.py", "github-actions-status.py"):
 
 # Seed immediately on every rollout. An unchanged token keeps its original date;
 # a replacement token resets the 300-day clock before the gateway starts.
-subprocess.run([sys.executable, str(destination), "--seed"], check=True)
+subprocess.run([sys.executable, str(HOME / "scripts/github-token-reminder.py"), "--seed"], check=True)
 
 jobs_file = HOME / "cron/jobs.json"
 jobs = json.loads(jobs_file.read_text()).get("jobs", []) if jobs_file.exists() else []
