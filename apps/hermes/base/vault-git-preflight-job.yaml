@@ -1,0 +1,95 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-git-preflight-20261201
+  labels:
+    app: vault-git-preflight
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: vault-git-preflight
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      securityContext:
+        runAsUser: 3000
+        runAsGroup: 3000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: git-preflight
+          image: ghcr.io/elposhox/kepler-executor@sha256:f375588200013baf45b6d28d12ca87a2227fee9bc1b1a1e0a57fcb8e814bd4bd
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              umask 077
+              export HOME=/work GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/work/askpass
+              cat > /work/askpass <<'ASKPASS'
+              #!/bin/sh
+              case "$1" in
+                *Username*) printf '%s\n' x-access-token ;;
+                *Password*) printf '%s\n' "$GITHUB_TOKEN" ;;
+                *) exit 1 ;;
+              esac
+              ASKPASS
+              chmod 0700 /work/askpass
+              trap 'rm -f /work/askpass' EXIT
+              git clone --no-local --no-checkout --quiet /vault /work/repo
+              git -C /work/repo -c credential.helper= fetch --no-tags --quiet \
+                https://github.com/ElPoshoX/obsidian-vault.git \
+                refs/heads/main:refs/remotes/audit/main
+              local_head=$(git -C /work/repo rev-parse HEAD)
+              remote_head=$(git -C /work/repo rev-parse refs/remotes/audit/main)
+              base=$(git -C /work/repo merge-base "$local_head" "$remote_head")
+              counts=$(git -C /work/repo rev-list --left-right --count "$local_head...$remote_head")
+              printf 'vault-preflight auth_fetch=ok local=%s remote=%s base=%s divergence=%s\n' \
+                "$local_head" "$remote_head" "$base" "$counts"
+              if git -C /work/repo merge-tree --write-tree "$local_head" "$remote_head" \
+                > /work/merge-result 2>&1; then
+                echo 'vault-preflight merge_simulation=clean'
+              else
+                echo 'vault-preflight merge_simulation=conflict_or_error'
+                exit 2
+              fi
+              echo 'vault-preflight read_only_complete=true'
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github-mcp
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: obsidian-vault
+              mountPath: /vault
+              subPath: ElPoshoX-Vault
+              readOnly: true
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: obsidian-vault
+          nfs:
+            server: truenas.elposhox.dev
+            path: /mnt/HomeLab/Obsidian-Vault
+        - name: work
+          emptyDir:
+            sizeLimit: 1Gi
