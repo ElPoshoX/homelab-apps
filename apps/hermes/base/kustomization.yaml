@@ -41,6 +41,7 @@ configMapGenerator:
     files:
       - configure-github-mcp.py
       - github-token-reminder.py
+      - github-actions-status.py
   - name: hermes-reminder-plugin
     files:
       - __init__.py=reminder-plugin/__init__.py
@@ -57,5 +58,8 @@ configMapGenerator:
       - vault-insights=vault-skills/vault-insights.md
       - vault-lint=vault-skills/vault-lint.md
       - vault-synthesize=vault-skills/vault-synthesize.md
+patches:
+  - path: github-actions-rollout-patch.yaml
+
 generatorOptions:
   disableNameSuffixHash: true
