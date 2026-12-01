@@ -27,6 +27,13 @@ data:
           query-type: A
         conditions:
           - "[DNS_RCODE] == NOERROR"
+      - name: CoreDNS critical alerts
+        group: Network & DNS
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28CoreDnsLookupFailed%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: AdGuard DNS
         group: Network & DNS
         url: adguard-home-udp.adguard.svc.cluster.local
@@ -36,6 +43,13 @@ data:
           query-type: A
         conditions:
           - "[DNS_RCODE] == NOERROR"
+      - name: AdGuard DNS critical alerts
+        group: Network & DNS
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28AdGuardDnsLookupFailed%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: AdGuard Sync
         group: Network & DNS
         url: tcp://adguard-sync.adguard-sync.svc.cluster.local:80
@@ -48,18 +62,39 @@ data:
         interval: 1m
         conditions:
           - "[CONNECTED] == true"
+      - name: NATS critical alerts
+        group: Platform Services
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28NatsProtocolFailed%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: Garage S3
         group: Data & Storage
         url: http://garage.garage.svc.cluster.local:3900/
         interval: 1m
         conditions:
           - "[STATUS] == 403"
+      - name: Garage S3 critical alerts
+        group: Data & Storage
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28GarageS3ApiUnavailable%7CGarageS3CanaryNeverSucceeded%7CGarageS3CanaryStale%7CGarageDiskUsageCritical%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: PostgreSQL
         group: Data & Storage
         url: tcp://postgres-rw.postgres.svc.cluster.local:5432
         interval: 1m
         conditions:
           - "[CONNECTED] == true"
+      - name: PostgreSQL critical alerts
+        group: Data & Storage
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28PostgresDiskUsageCritical%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: CouchDB
         group: Data & Storage
         url: http://couchdb.couchdb.svc.cluster.local:5984/_up
@@ -78,6 +113,26 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+      - name: Longhorn UI critical alerts
+        group: Data & Storage
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28LonghornDiskNotReady%7CLonghornVolumeFaulted%7CKubePersistentVolumeErrors%7CKubePersistentVolumeFillingUp%7CKubePersistentVolumeInodesFillingUp%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
+      - name: TrueNAS
+        group: Data & Storage
+        url: https://truenas.elposhox.dev:444/api/v2.0/system/version
+        interval: 1m
+        conditions:
+          - "[STATUS] == 401"
+      - name: TrueNAS critical alerts
+        group: Data & Storage
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28TrueNasBackupTaskFailed%7CTrueNasCriticalSystemAlert%7CTrueNasExporterDown%7CTrueNasPoolUnhealthy%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: CloudNativePG webhook
         group: Platform Services
         url: tcp://cnpg-webhook-service.cnpg-system.svc.cluster.local:443
@@ -96,6 +151,13 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+      - name: Argo CD critical alerts
+        group: Platform Services
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28ArgoApplicationDegraded%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: Gatus
         group: Platform Services
         url: http://gatus.gatus.svc.cluster.local/health
@@ -120,15 +182,29 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+      - name: Prometheus critical alerts
+        group: Observability
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28PrometheusBadConfig%7CPrometheusErrorSendingAlertsToAnyAlertmanager%7CPrometheusRemoteStorageFailures%7CPrometheusRemoteWriteBehind%7CPrometheusRuleFailures%7CPrometheusTargetSyncFailure%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: Alertmanager
         group: Observability
         url: http://monitoring-alertmanager.monitoring.svc.cluster.local:9093/-/ready
         interval: 1m
         conditions:
           - "[STATUS] == 200"
-      - name: Critical alerts
+      - name: Alertmanager critical alerts
         group: Observability
-        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%7D%29%20or%20vector%280%29
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28AlertmanagerClusterCrashlooping%7CAlertmanagerClusterDown%7CAlertmanagerClusterFailedToSendAlerts%7CAlertmanagerConfigInconsistent%7CAlertmanagerFailedReload%7CAlertmanagerMembersInconsistent%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
+      - name: Other critical alerts
+        group: Observability
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%21~%22%5E%28CoreDnsLookupFailed%7CAdGuardDnsLookupFailed%7CNatsProtocolFailed%7CGarageS3ApiUnavailable%7CGarageS3CanaryNeverSucceeded%7CGarageS3CanaryStale%7CGarageDiskUsageCritical%7CPostgresDiskUsageCritical%7CLonghornDiskNotReady%7CLonghornVolumeFaulted%7CKubePersistentVolumeErrors%7CKubePersistentVolumeFillingUp%7CKubePersistentVolumeInodesFillingUp%7CArgoApplicationDegraded%7CPrometheusBadConfig%7CPrometheusErrorSendingAlertsToAnyAlertmanager%7CPrometheusRemoteStorageFailures%7CPrometheusRemoteWriteBehind%7CPrometheusRuleFailures%7CPrometheusTargetSyncFailure%7CAlertmanagerClusterCrashlooping%7CAlertmanagerClusterDown%7CAlertmanagerClusterFailedToSendAlerts%7CAlertmanagerConfigInconsistent%7CAlertmanagerFailedReload%7CAlertmanagerMembersInconsistent%7CLokiWalSamplesDiscarded%7CMimirDistributorRejectingRequests%7CTempoTraceFlushFailed%7CTrueNasBackupTaskFailed%7CTrueNasCriticalSystemAlert%7CTrueNasExporterDown%7CTrueNasPoolUnhealthy%29%24%22%7D%29%20or%20vector%280%29
         interval: 1m
         conditions:
           - "[STATUS] == 200"
@@ -139,18 +215,39 @@ data:
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+      - name: Loki critical alerts
+        group: Observability
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28LokiWalSamplesDiscarded%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: Mimir
         group: Observability
         url: http://mimir-distributor.mimir.svc.cluster.local:8009/ready
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+      - name: Mimir critical alerts
+        group: Observability
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28MimirDistributorRejectingRequests%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: Tempo
         group: Observability
         url: http://tempo.tempo.svc.cluster.local:3200/ready
         interval: 1m
         conditions:
           - "[STATUS] == 200"
+      - name: Tempo critical alerts
+        group: Observability
+        url: http://monitoring-prometheus.monitoring.svc.cluster.local:9090/api/v1/query?query=count%28ALERTS%7Balertstate%3D%22firing%22%2Cseverity%3D%22critical%22%2Calertname%3D~%22%5E%28TempoTraceFlushFailed%29%24%22%7D%29%20or%20vector%280%29
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].data.result[0].value[1] == 0"
       - name: Hermes
         group: Applications
         url: http://hermes.hermes.svc.cluster.local:8642/health
