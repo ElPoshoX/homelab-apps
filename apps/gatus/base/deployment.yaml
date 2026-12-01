@@ -11,6 +11,8 @@ spec:
       app.kubernetes.io/name: gatus
   template:
     metadata:
+      annotations:
+        homelab.local/config-revision: "2026-12-01-truenas-alerts"
       labels:
         app.kubernetes.io/name: gatus
     spec:
