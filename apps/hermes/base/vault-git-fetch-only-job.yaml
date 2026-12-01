@@ -1,0 +1,89 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vault-git-fetch-only-20261201
+  labels:
+    app: vault-git-fetch-only
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: vault-git-fetch-only
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      securityContext:
+        runAsUser: 3000
+        runAsGroup: 3000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: git-fetch
+          image: ghcr.io/elposhox/kepler-executor@sha256:f375588200013baf45b6d28d12ca87a2227fee9bc1b1a1e0a57fcb8e814bd4bd
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              umask 077
+              export HOME=/work GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/work/askpass
+              cat > /work/askpass <<'ASKPASS'
+              #!/bin/sh
+              case "$1" in
+                *Username*) printf '%s\n' x-access-token ;;
+                *Password*) printf '%s\n' "$GITHUB_TOKEN" ;;
+                *) exit 1 ;;
+              esac
+              ASKPASS
+              chmod 0700 /work/askpass
+              trap 'rm -f /work/askpass' EXIT
+              before_head=$(git -C /vault rev-parse HEAD)
+              before_status=$(git -C /vault status --porcelain=v1 -uall | sha256sum | cut -d ' ' -f 1)
+              git -C /vault -c gc.auto=0 -c credential.helper= fetch --no-tags --quiet \
+                https://github.com/ElPoshoX/obsidian-vault.git \
+                refs/heads/main:refs/remotes/origin/main
+              after_head=$(git -C /vault rev-parse HEAD)
+              after_status=$(git -C /vault status --porcelain=v1 -uall | sha256sum | cut -d ' ' -f 1)
+              remote_head=$(git -C /vault rev-parse refs/remotes/origin/main)
+              printf 'vault-fetch local=%s remote=%s status_unchanged=%s\n' \
+                "$after_head" "$remote_head" "$([ "$before_status" = "$after_status" ] && echo true || echo false)"
+              test "$before_head" = "$after_head"
+              test "$before_status" = "$after_status"
+              echo 'vault-fetch complete=true'
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github-mcp
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: obsidian-vault
+              mountPath: /vault
+              subPath: ElPoshoX-Vault
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: obsidian-vault
+          nfs:
+            server: truenas.elposhox.dev
+            path: /mnt/HomeLab/Obsidian-Vault
+        - name: work
+          emptyDir:
+            sizeLimit: 64Mi
