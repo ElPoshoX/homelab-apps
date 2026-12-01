@@ -88,7 +88,10 @@ def evidence(owner, repo, pr, credential):
             "head_sha": run.get("head_sha"), "head_branch": run.get("head_branch"),
             "status": run.get("status"), "conclusion": run.get("conclusion"),
             "jobs": [{"name": job.get("name"), "status": job.get("status"),
-                      "conclusion": job.get("conclusion"), "url": job.get("html_url")}
+                      "conclusion": job.get("conclusion"), "url": job.get("html_url"),
+                      "steps": [{"name": step.get("name"), "status": step.get("status"),
+                                 "conclusion": step.get("conclusion")}
+                                for step in job.get("steps", [])]}
                      for job in jobs]})
     return {"repo": f"{owner}/{repo}", "number": pr["number"],
             "url": pr.get("html_url"), "head_sha": sha, "run_count": len(output),
