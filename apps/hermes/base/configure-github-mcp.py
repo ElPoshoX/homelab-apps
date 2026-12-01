@@ -43,14 +43,15 @@ for profile in PROFILES:
     replacement.replace(env_file)
     print(f"Configured GitHub MCP for {profile.name}")
 
-source = Path("/opt/hermes-github-mcp/github-token-reminder.py")
-destination = HOME / "scripts/github-token-reminder.py"
-destination.parent.mkdir(parents=True, exist_ok=True)
-if not destination.exists() or destination.read_bytes() != source.read_bytes():
-    replacement = destination.with_suffix(".py.tmp")
-    replacement.write_bytes(source.read_bytes())
-    replacement.chmod(0o700)
-    replacement.replace(destination)
+for script in ("github-token-reminder.py", "github-actions-status.py"):
+    source = Path("/opt/hermes-github-mcp") / script
+    destination = HOME / "scripts" / script
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if not destination.exists() or destination.read_bytes() != source.read_bytes():
+        replacement = destination.with_suffix(".py.tmp")
+        replacement.write_bytes(source.read_bytes())
+        replacement.chmod(0o700)
+        replacement.replace(destination)
 
 # Seed immediately on every rollout. An unchanged token keeps its original date;
 # a replacement token resets the 300-day clock before the gateway starts.
