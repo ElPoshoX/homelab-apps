@@ -75,6 +75,49 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def safe_log_cell(value):
+    """Allow identifiers and paths, never arbitrary finding text or matched secrets."""
+    value = value.strip()
+    if (not re.fullmatch(r"[A-Za-z0-9_./:+@-]{1,120}", value)
+            or value.lower().startswith(("ghp_", "github_pat_", "gho_", "sk-"))):
+        return None
+    return value
+
+
+def table_findings(text):
+    findings = []
+    headers = None
+    for line in re.sub(r"\x1b\[[0-9;]*m", "", text).splitlines():
+        if "│" not in line:
+            continue
+        cells = [cell.strip() for cell in line.split("│")[1:-1]]
+        if "Severity" in cells and ("Vulnerability" in cells or "Rule" in cells):
+            headers = cells
+            continue
+        if not headers or len(cells) != len(headers):
+            continue
+        values = dict(zip(headers, cells))
+        if values.get("Severity") not in ("HIGH", "CRITICAL"):
+            continue
+        if "Vulnerability" in headers:
+            package = safe_log_cell(values.get("Library", ""))
+            advisory = safe_log_cell(values["Vulnerability"])
+            if package and advisory:
+                findings.append({"scanner": "vulnerability", "package": package,
+                                 "advisory": advisory, "severity": values["Severity"],
+                                 "installed": safe_log_cell(values.get("Installed Version", "")),
+                                 "fixed": safe_log_cell(values.get("Fixed Version", ""))})
+        else:
+            path = safe_log_cell(values.get("File", ""))
+            rule = safe_log_cell(values.get("Rule", ""))
+            if path and rule:
+                findings.append({"scanner": "secret", "file": path,
+                                 "rule": rule, "severity": values["Severity"]})
+        if len(findings) >= 20:
+            break
+    return findings
+
+
 def failed_step_diagnostics(root, job_id, step_number, credential):
     path = f"{root}/actions/jobs/{job_id}/steps/{step_number}/logs"
     request = urllib.request.Request(BASE + path, headers={
@@ -114,6 +157,7 @@ def failed_step_diagnostics(root, job_id, step_number, credential):
     return {"available": True, "log_sha256": hashlib.sha256(data).hexdigest(),
             "bytes_read": len(data), "truncated": truncated, "categories": categories,
             "advisory_ids": identifiers[:50], "advisory_ids_truncated": len(identifiers) > 50,
+            "finding_rows": table_findings(text),
             "high_critical_totals": [{"total": int(total), "high": int(high),
                                       "critical": int(critical)} for total, high, critical in totals[:10]]}
 
