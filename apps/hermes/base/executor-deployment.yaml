@@ -22,7 +22,7 @@ spec:
         - name: ghcr-pull-secret
       initContainers:
         - name: home-permissions
-          image: busybox:1.37
+          image: busybox:1.38
           command: [sh, -c, 'chown 3000:3000 /home/executor && chmod 0700 /home/executor']
           securityContext:
             runAsUser: 0
