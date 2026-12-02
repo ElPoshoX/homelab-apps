@@ -31,7 +31,7 @@ spec:
               mountPath: /home/executor
       containers:
         - name: executor
-          image: ghcr.io/elposhox/kepler-executor@sha256:f375588200013baf45b6d28d12ca87a2227fee9bc1b1a1e0a57fcb8e814bd4bd
+          image: ghcr.io/elposhox/kepler-executor@sha256:cfb5e8b9bef319f7d39a17967740c5d24ac05297afb4d33ff6be247b806c466c
           imagePullPolicy: IfNotPresent
           ports:
             - name: ssh
