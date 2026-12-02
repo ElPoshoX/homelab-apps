@@ -1,0 +1,91 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hermes-kepler-push-ci-20261202
+  labels:
+    app: hermes-kepler-push-ci
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: hermes-kepler-push-ci
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verify
+          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          imagePullPolicy: IfNotPresent
+          command:
+            - /opt/hermes/.venv/bin/python
+            - -c
+            - |
+              import json
+              import os
+              import urllib.request
+
+              RUN_ID = 46803467595
+              SHA = 'f391274b5ec40656a5b306a7bc0e0930d677e7b7'
+              API = 'https://api.github.com/repos/ElPoshoX/kepler-executor'
+              def get(path):
+                  req = urllib.request.Request(API + path, headers={
+                      'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
+                      'Accept': 'application/vnd.github+json',
+                      'X-GitHub-Api-Version': '2022-11-28'})
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      return json.load(response)
+              def main():
+                  run = get('/actions/runs/' + str(RUN_ID))
+                  job_data = get('/actions/runs/' + str(RUN_ID) + '/jobs?per_page=100')
+                  jobs = [j for j in job_data.get('jobs', []) if j.get('name') == 'image']
+                  expected = ['Scan image for fixable high and critical vulnerabilities',
+                              'Publish scanned image', 'Resolve published digest',
+                              'Open or update GitOps pull request']
+                  steps = jobs[0].get('steps', []) if len(jobs) == 1 else []
+                  conclusions = {name: [s.get('conclusion') for s in steps if s.get('name') == name]
+                                 for name in expected}
+                  ok = (run.get('head_sha') == SHA and run.get('event') == 'push'
+                        and run.get('head_branch') == 'main'
+                        and '.github/workflows/image.yaml' in run.get('path', '')
+                        and run.get('status') == 'completed' and run.get('conclusion') == 'success'
+                        and len(jobs) == 1 and jobs[0].get('status') == 'completed'
+                        and jobs[0].get('conclusion') == 'success'
+                        and all(conclusions[name] == ['success'] for name in expected))
+                  print(json.dumps({'run_id': RUN_ID, 'head_sha': run.get('head_sha'),
+                                    'event': run.get('event'), 'run_conclusion': run.get('conclusion'),
+                                    'job_id': jobs[0].get('id') if jobs else None,
+                                    'job_conclusion': jobs[0].get('conclusion') if jobs else None,
+                                    'required_steps': conclusions, 'ci_verified': ok}, sort_keys=True))
+                  return 0 if ok else 1
+              try:
+                  raise SystemExit(main())
+              except Exception as error:
+                  print(json.dumps({'run_id': RUN_ID, 'ci_verified': False,
+                                    'error_class': type(error).__name__}))
+                  raise SystemExit(1)
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github-mcp
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 30m
+              memory: 64Mi
+            limits:
+              cpu: 150m
+              memory: 128Mi

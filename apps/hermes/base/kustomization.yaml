@@ -27,6 +27,7 @@ resources:
   - ingress.yaml
   - network-policy.yaml
   - vault-git-fetch-only-job.yaml
+  - kepler-push-ci-verify-job.yaml
 
 configMapGenerator:
   - name: hermes-incident-policy
