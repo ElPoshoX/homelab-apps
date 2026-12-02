@@ -4,6 +4,7 @@ The output is evidence, not a merge approval; compare it with required workflows
 branch policy, reviews and the current head SHA before merging.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -17,6 +18,7 @@ BASE = "https://api.github.com"
 ORG = "ElPoshoX"
 BOTS = {"dependabot[bot]", "renovate[bot]"}
 MAX_PAGES = 20
+MAX_STEP_LOG_BYTES = 4 * 1024 * 1024
 
 
 def token():
@@ -66,6 +68,68 @@ def pages(path, credential, key=None, extra=None):
     raise RuntimeError(f"Pagination exceeded {MAX_PAGES} pages at {path}")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never forward the GitHub bearer token to signed log URLs."""
+
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        return None
+
+
+def failed_step_diagnostics(root, job_id, step_number, credential):
+    path = f"{root}/actions/jobs/{job_id}/steps/{step_number}/logs"
+    request = urllib.request.Request(BASE + path, headers={
+        "Authorization": "Bearer " + credential,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"})
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(request, timeout=20):
+            return {"available": False, "reason": "Expected GitHub log redirect"}
+    except urllib.error.HTTPError as error:
+        if error.code != 302:
+            return {"available": False, "reason": f"GitHub API HTTP {error.code}"}
+        location = error.headers.get("Location", "")
+    parsed = urllib.parse.urlsplit(location)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return {"available": False, "reason": "Unsafe log redirect"}
+    # The signed URL is fetched without the GitHub Authorization header.
+    try:
+        with urllib.request.urlopen(urllib.request.Request(location), timeout=30) as response:
+            data = response.read(MAX_STEP_LOG_BYTES + 1)
+    except (urllib.error.URLError, OSError) as error:
+        return {"available": False, "reason": type(error).__name__}
+    truncated = len(data) > MAX_STEP_LOG_BYTES
+    text = data[:MAX_STEP_LOG_BYTES].decode("utf-8", errors="replace")
+    identifiers = sorted(set(re.findall(r"(?:CVE-\d{4}-\d{4,}|GHSA-[a-z0-9-]{14})", text, re.I)))
+    totals = re.findall(r"Total:\s*(\d+)\s*\(\s*HIGH:\s*(\d+)\s*,\s*CRITICAL:\s*(\d+)\s*\)", text, re.I)
+    lower = text.lower()
+    categories = []
+    for label, markers in (
+        ("vulnerability_findings", ("vulnerability found", "vulnerabilities found", "total:", "cve-")),
+        ("authentication_or_permission", ("resource not accessible", "permission denied", "unauthorized", "forbidden")),
+        ("registry_or_network", ("connection refused", "rate limit", "failed to download", "timeout")),
+        ("scanner_error", ("fatal error", "failed to scan", "unable to initialize")),
+    ):
+        if any(marker in lower for marker in markers):
+            categories.append(label)
+    return {"available": True, "log_sha256": hashlib.sha256(data).hexdigest(),
+            "bytes_read": len(data), "truncated": truncated, "categories": categories,
+            "advisory_ids": identifiers[:50], "advisory_ids_truncated": len(identifiers) > 50,
+            "high_critical_totals": [{"total": int(total), "high": int(high),
+                                      "critical": int(critical)} for total, high, critical in totals[:10]]}
+
+
+def job_evidence(root, job, credential):
+    steps = []
+    for step in job.get("steps", []):
+        item = {"name": step.get("name"), "number": step.get("number"),
+                "status": step.get("status"), "conclusion": step.get("conclusion")}
+        if step.get("conclusion") == "failure" and step.get("number") is not None:
+            item["diagnostics"] = failed_step_diagnostics(root, job["id"], step["number"], credential)
+        steps.append(item)
+    return {"name": job.get("name"), "status": job.get("status"),
+            "conclusion": job.get("conclusion"), "url": job.get("html_url"), "steps": steps}
+
+
 def evidence(owner, repo, pr, credential):
     root = f"/repos/{urllib.parse.quote(owner)}/{urllib.parse.quote(repo)}"
     path = root + "/actions/runs"
@@ -87,12 +151,7 @@ def evidence(owner, repo, pr, credential):
             "id": run["id"], "url": run.get("html_url"), "event": run.get("event"),
             "head_sha": run.get("head_sha"), "head_branch": run.get("head_branch"),
             "status": run.get("status"), "conclusion": run.get("conclusion"),
-            "jobs": [{"name": job.get("name"), "status": job.get("status"),
-                      "conclusion": job.get("conclusion"), "url": job.get("html_url"),
-                      "steps": [{"name": step.get("name"), "status": step.get("status"),
-                                 "conclusion": step.get("conclusion")}
-                                for step in job.get("steps", [])]}
-                     for job in jobs]})
+            "jobs": [job_evidence(root, job, credential) for job in jobs]})
     return {"repo": f"{owner}/{repo}", "number": pr["number"],
             "url": pr.get("html_url"), "head_sha": sha, "run_count": len(output),
             "fallback_recent_run_count": fallback_total,

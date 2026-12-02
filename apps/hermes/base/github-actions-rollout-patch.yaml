@@ -6,4 +6,4 @@ spec:
   template:
     metadata:
       annotations:
-        homelab.local/github-actions-preflight-revision: "2"
+        homelab.local/github-actions-preflight-revision: "3"
