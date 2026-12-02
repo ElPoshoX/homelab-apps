@@ -1,0 +1,102 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hermes-kepler-fix-ci-20261202
+  labels:
+    app: hermes-kepler-fix-ci
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 720
+  template:
+    metadata:
+      labels:
+        app: hermes-kepler-fix-ci
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: verify
+          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          imagePullPolicy: IfNotPresent
+          command:
+            - /opt/hermes/.venv/bin/python
+            - -c
+            - |
+              import json
+              import os
+              import time
+              import urllib.request
+
+              SHA = '4395ed647aeae455048d787589c6163b9aae53bf'
+              BRANCH = 'fix/npm-bundled-tar-unpacksync-cve'
+              API = 'https://api.github.com/repos/ElPoshoX/kepler-executor'
+              def get(path):
+                  req = urllib.request.Request(API + path, headers={
+                      'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN'],
+                      'Accept': 'application/vnd.github+json',
+                      'X-GitHub-Api-Version': '2022-11-28'})
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      return json.load(response)
+              def main():
+                  deadline = time.monotonic() + 600
+                  while time.monotonic() < deadline:
+                      data = get('/actions/runs?head_sha=' + SHA + '&event=pull_request&per_page=30')
+                      runs = [r for r in data.get('workflow_runs', [])
+                              if r.get('head_sha') == SHA and r.get('head_branch') == BRANCH
+                              and r.get('event') == 'pull_request'
+                              and '.github/workflows/image.yaml' in r.get('path', '')]
+                      if len(runs) != 1:
+                          time.sleep(20)
+                          continue
+                      run = runs[0]
+                      if run.get('status') != 'completed':
+                          time.sleep(20)
+                          continue
+                      jobs = get('/actions/runs/' + str(run['id']) + '/jobs?per_page=100')
+                      images = [j for j in jobs.get('jobs', []) if j.get('name') == 'image']
+                      if len(images) != 1 or images[0].get('status') != 'completed':
+                          time.sleep(20)
+                          continue
+                      image = images[0]
+                      scans = [s for s in image.get('steps', [])
+                               if s.get('name') == 'Scan image for fixable high and critical vulnerabilities']
+                      ok = (run.get('conclusion') == 'success' and image.get('conclusion') == 'success'
+                            and len(scans) == 1 and scans[0].get('conclusion') == 'success')
+                      print(json.dumps({'head_sha': SHA, 'run_id': run['id'],
+                                        'run_conclusion': run.get('conclusion'),
+                                        'job_id': image['id'], 'job_conclusion': image.get('conclusion'),
+                                        'scan_step_conclusion': scans[0].get('conclusion') if scans else None,
+                                        'ci_verified': ok}, sort_keys=True))
+                      return 0 if ok else 1
+                  print(json.dumps({'head_sha': SHA, 'ci_verified': False, 'reason': 'timeout'}))
+                  return 1
+              try:
+                  raise SystemExit(main())
+              except Exception as error:
+                  print(json.dumps({'head_sha': SHA, 'ci_verified': False,
+                                    'error_class': type(error).__name__}))
+                  raise SystemExit(1)
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github-mcp
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 30m
+              memory: 64Mi
+            limits:
+              cpu: 150m
+              memory: 128Mi
