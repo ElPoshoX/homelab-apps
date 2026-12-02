@@ -1,0 +1,114 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hermes-actions-secret-heading-20261202
+  labels:
+    app: hermes-actions-secret-heading
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        app: hermes-actions-secret-heading
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: inspect
+          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          imagePullPolicy: IfNotPresent
+          command:
+            - /opt/hermes/.venv/bin/python
+            - -c
+            - |
+              import hashlib
+              import json
+              import os
+              import re
+              import urllib.error
+              import urllib.parse
+              import urllib.request
+
+              API = 'https://api.github.com/repos/ElPoshoX/kepler-executor/actions/jobs/140805693997/steps/5/logs'
+              class NoRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, req, fp, code, msg, headers, url):
+                      return None
+              def allowed(value):
+                  value = value.strip()
+                  if re.fullmatch(r'[A-Za-z0-9_./:+@-]{1,120}', value) and not value.lower().startswith(('ghp_', 'github_pat_', 'gho_', 'sk-')):
+                      return value
+                  return None
+              def parse(text):
+                  lines = re.sub(r'\x1b\[[0-9;]*m', '', text).splitlines()
+                  targets, sections, high_shapes, descriptions = [], [], [], []
+                  for i, line in enumerate(lines):
+                      count = re.search(r'Total:\s*(\d+)\s*\(\s*HIGH:\s*(\d+)\s*,\s*CRITICAL:\s*(\d+)\s*\)', line, re.I)
+                      if count:
+                          before = lines[max(0,i-30):i]
+                          secret_headers = []
+                          for prior in before:
+                              for match in re.finditer(r'([A-Za-z0-9_./@:+-]{2,180})\s+\(secrets?\)', prior, re.I):
+                                  target = allowed(match[1])
+                                  if target and not target.startswith(('http:', 'https:')):
+                                      secret_headers.append(target)
+                          kind = 'secret' if secret_headers else 'unknown'
+                          sections.append({'scanner':kind,'total':int(count[1]),'high':int(count[2]),'critical':int(count[3])})
+                          if secret_headers:
+                              targets.append(secret_headers[-1])
+                      if re.search(r'\bHIGH\b', line) and not count:
+                          high_shapes.append({'box': '│' in line, 'pipe': '|' in line,
+                                              'tabs': '\t' in line, 'length': len(line)})
+                      for phrase in ('Private Key', 'Generic Password', 'GitHub Token', 'AWS Access Key', 'JWT Token', 'Secret detected'):
+                          if phrase.lower() in line.lower() and phrase not in descriptions:
+                              descriptions.append(phrase)
+                  return {'sections':sections[:20], 'secret_targets':sorted(set(targets))[:20],
+                          'high_line_shapes':high_shapes[:20], 'known_descriptions':descriptions[:20]}
+              def main():
+                  req = urllib.request.Request(API, headers={'Authorization':'Bearer '+os.environ['GITHUB_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'})
+                  try:
+                      urllib.request.build_opener(NoRedirect()).open(req, timeout=20)
+                      raise RuntimeError('Expected a signed log redirect')
+                  except urllib.error.HTTPError as error:
+                      if error.code != 302:
+                          raise RuntimeError('GitHub HTTP '+str(error.code)) from None
+                      url = error.headers.get('Location', '')
+                  dest = urllib.parse.urlsplit(url)
+                  if dest.scheme != 'https' or not dest.hostname or dest.username or dest.password:
+                      raise RuntimeError('Unsafe log redirect')
+                  with urllib.request.urlopen(urllib.request.Request(url), timeout=30) as response:
+                      log = response.read(4*1024*1024+1)
+                  if len(log) > 4*1024*1024:
+                      raise RuntimeError('Log exceeded size limit')
+                  out = parse(log.decode('utf-8', errors='replace'))
+                  out.update({'source_job':140805693997,'source_step':5,'log_sha256':hashlib.sha256(log).hexdigest(),'bytes_read':len(log)})
+                  print(json.dumps(out, sort_keys=True))
+              try:
+                  main()
+              except Exception as error:
+                  print(json.dumps({'error_class':type(error).__name__,'diagnostic_ok':False}))
+                  raise SystemExit(1)
+          env:
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github-mcp
+                  key: token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
