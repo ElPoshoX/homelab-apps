@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "automerge": false,
+  "prConcurrentLimit": 3,
+  "timezone": "America/Mexico_City",
+  "schedule": ["before 9am on Tuesday"],
+  "enabledManagers": ["kubernetes", "kustomize", "helm-values", "argocd"],
+  "ignoreDeps": ["ghcr.io/elposhox/kepler-executor"],
+  "packageRules": [
+    {
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["apps/hermes/base/**", "apps/officina/base/**"],
+      "enabled": false
+    }
+  ]
+}
