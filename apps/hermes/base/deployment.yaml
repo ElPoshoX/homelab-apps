@@ -46,7 +46,7 @@ spec:
             - name: executor-client-key
               mountPath: /key
         - name: catalog-overlay
-          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
           imagePullPolicy: IfNotPresent
           command: [/opt/hermes/.venv/bin/python, /opt/hermes-catalog-overlay/hide-composio.py]
           securityContext:
@@ -149,7 +149,7 @@ spec:
               readOnly: true
 
         - name: configure-github-mcp
-          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
           imagePullPolicy: IfNotPresent
           command: [/opt/hermes/.venv/bin/python, /opt/hermes-github-mcp/configure-github-mcp.py]
           env:
@@ -177,7 +177,7 @@ spec:
               memory: 128Mi
 
         - name: install-reminder-plugin
-          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
           command: [/opt/hermes/.venv/bin/python, /opt/hermes-reminders/install.py]
           securityContext:
             runAsUser: 1000
@@ -199,7 +199,7 @@ spec:
 
       containers:
         - name: hermes
-          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
           imagePullPolicy: IfNotPresent
           # Default CMD is the interactive CLI, which exits immediately when
           # stdin isn't a TTY. "gateway run" is the documented headless/daemon
@@ -314,7 +314,7 @@ spec:
               type: RuntimeDefault
 
         - name: incident-listener
-          image: nousresearch/hermes-agent:v0.23.4@sha256:ef0650d523ee1b5ab32c779acabc446d9936869a9932591553688a62bcf0c42f
+          image: nousresearch/hermes-agent:v0.23.6@sha256:0baca7f8fc79c3cac0b06d3537e8d2e98b5ee1283f2d7d73a763d42cabfa579b
           imagePullPolicy: IfNotPresent
           command: [/opt/hermes/.venv/bin/python, -u, /opt/incident-listener/listen.py]
           env:
