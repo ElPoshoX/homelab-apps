@@ -25,6 +25,24 @@ data:
     CREATE ROLE keycloak LOGIN PASSWORD :'kc_pass';
     CREATE DATABASE keycloak OWNER keycloak;
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pg-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  pg_hba.conf: |
+    local all postgres trust
+    hostssl keycloak keycloak 0.0.0.0/0 scram-sha-256
+    hostssl keycloak keycloak ::/0 scram-sha-256
+    host all all 0.0.0.0/0 reject
+    host all all ::/0 reject
+  ready.sh: |
+    #!/bin/sh
+    set -eu
+    test "$(psql -X -U postgres -d postgres -tAc "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'keycloak') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keycloak' AND rolcanlogin AND NOT rolsuper)")" = t
+---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -62,6 +80,8 @@ spec:
             - ssl_cert_file=/run/tls/tls.crt
             - -c
             - ssl_key_file=/run/tls/tls.key
+            - -c
+            - hba_file=/etc/pgconf/pg_hba.conf
           env:
             - name: POSTGRES_USER
               value: postgres
@@ -91,9 +111,14 @@ spec:
             limits:
               cpu: "2"
               memory: 2Gi
+          startupProbe:
+            exec:
+              command: [sh, /etc/pgconf/ready.sh]
+            failureThreshold: 60
+            periodSeconds: 10
           readinessProbe:
             exec:
-              command: [pg_isready, -U, postgres, -d, postgres]
+              command: [sh, /etc/pgconf/ready.sh]
             periodSeconds: 10
           livenessProbe:
             exec:
@@ -114,6 +139,9 @@ spec:
             - name: init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
+            - name: pg-config
+              mountPath: /etc/pgconf
+              readOnly: true
             - name: run
               mountPath: /var/run/postgresql
             - name: tmp
@@ -126,6 +154,9 @@ spec:
         - name: init
           configMap:
             name: pg-init
+        - name: pg-config
+          configMap:
+            name: pg-config
         - name: run
           emptyDir: {}
         - name: tmp
@@ -134,7 +165,9 @@ spec:
     - metadata:
         name: data
         annotations:
-          argocd.argoproj.io/sync-options: Prune=false
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false
+        labels:
+          recurring-job.longhorn.io/source: enabled
           recurring-job-group.longhorn.io/app-state: enabled
       spec:
         accessModes: [ReadWriteOnce]

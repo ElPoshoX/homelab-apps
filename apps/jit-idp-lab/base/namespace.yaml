@@ -4,7 +4,7 @@ metadata:
   name: jit-idp-lab
   annotations:
     argocd.argoproj.io/sync-wave: "-5"
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/audit: restricted

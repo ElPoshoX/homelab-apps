@@ -4,7 +4,7 @@ metadata:
   name: longhorn-jit-idp-lab
   annotations:
     argocd.argoproj.io/sync-wave: "-4"
-    argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
 provisioner: driver.longhorn.io
 parameters:
   numberOfReplicas: "3"
