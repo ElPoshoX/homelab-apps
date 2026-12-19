@@ -37,14 +37,13 @@ DNS, ingress, proxy, or external listener is part of this app.
 
 ## First import and durable operation
 
-The initial GitOps revision carries a SOPS encrypted bootstrap admin
-credential and mounts the user-free realm read-only. After verifying
-import and securing private administration, submit a reviewed follow-up
-revision that removes the bootstrap environment references, import
-argument, import mount, and bootstrap Secret template. Delete the
-temporary bootstrap administrator only after a replacement private
-administrator works, then verify the retired account cannot log in.
-Keep the realm and database intact.
+The initial GitOps revision imported the user-free realm and used a
+temporary bootstrap administrator. The durable revision starts Keycloak
+against the existing database without the import mount, import argument,
+or bootstrap Secret. Maintain a private administrator with password and
+OTP. The temporary administrator must be removed and its login denial
+verified after this revision is healthy. Keep the realm and database
+intact; import does not reconcile an existing realm.
 
 Independently provision the SHA-256 TLS leaf DER pin and raw Ed25519
 public-key pin from trusted operator material. Check the full ADR-024
