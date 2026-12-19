@@ -1,0 +1,183 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: pg
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pg-init
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  00-keycloak.sql: |
+    \getenv kc_pass KC_DB_PASSWORD
+    CREATE ROLE keycloak LOGIN PASSWORD :'kc_pass';
+    CREATE DATABASE keycloak OWNER keycloak;
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pg-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+data:
+  pg_hba.conf: |
+    local all postgres trust
+    hostssl keycloak keycloak 0.0.0.0/0 scram-sha-256
+    hostssl keycloak keycloak ::/0 scram-sha-256
+    host all all 0.0.0.0/0 reject
+    host all all ::/0 reject
+  ready.sh: |
+    #!/bin/sh
+    set -eu
+    query="SELECT current_setting('listen_addresses') <> '' AND
+      EXISTS (SELECT 1 FROM pg_database WHERE datname = 'keycloak') AND
+      EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keycloak' AND rolcanlogin AND NOT rolsuper)"
+    test "$(psql -X -U postgres -d postgres -tAc "$query")" = t
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pg
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  serviceName: pg
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pg
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pg
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 70
+        runAsGroup: 70
+        runAsNonRoot: true
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+          args:
+            - postgres
+            - -c
+            - ssl=on
+            - -c
+            - ssl_cert_file=/run/tls/tls.crt
+            - -c
+            - ssl_key_file=/run/tls/tls.key
+            - -c
+            - hba_file=/etc/pgconf/pg_hba.conf
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: postgres
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_INITDB_ARGS
+              value: --auth-host=scram-sha-256
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pg-credentials
+                  key: POSTGRES_PASSWORD
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pg-credentials
+                  key: KC_DB_PASSWORD
+          ports:
+            - name: postgres
+              containerPort: 5432
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          startupProbe:
+            exec:
+              command: [sh, /etc/pgconf/ready.sh]
+            failureThreshold: 60
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command: [sh, /etc/pgconf/ready.sh]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: [pg_isready, -U, postgres, -d, postgres]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: tls
+              mountPath: /run/tls
+              readOnly: true
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: pg-config
+              mountPath: /etc/pgconf
+              readOnly: true
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tls
+          secret:
+            secretName: pg-tls
+            defaultMode: 288
+        - name: init
+          configMap:
+            name: pg-init
+        - name: pg-config
+          configMap:
+            name: pg-config
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        annotations:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false
+        labels:
+          recurring-job.longhorn.io/source: enabled
+          recurring-job-group.longhorn.io/app-state: enabled
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn-jit-idp-lab
+        resources:
+          requests:
+            storage: 10Gi
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
