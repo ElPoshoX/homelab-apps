@@ -1,0 +1,180 @@
+{
+  "authenticationFlows": [
+    {
+      "alias": "password-and-otp",
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "authenticatorConfig": "pwd",
+          "authenticatorFlow": false,
+          "priority": 10,
+          "requirement": "REQUIRED"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "otp",
+          "authenticatorFlow": false,
+          "priority": 20,
+          "requirement": "REQUIRED"
+        }
+      ],
+      "builtIn": false,
+      "providerId": "basic-flow",
+      "topLevel": true
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "pwd",
+      "config": {
+        "default.reference.maxAge": "300",
+        "default.reference.value": "pwd"
+      }
+    },
+    {
+      "alias": "otp",
+      "config": {
+        "default.reference.maxAge": "300",
+        "default.reference.value": "otp"
+      }
+    }
+  ],
+  "browserFlow": "password-and-otp",
+  "clientScopes": [
+    {
+      "name": "groups",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "false",
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "true"
+          },
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper"
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "attributes": {
+        "exclude.session.state.from.auth.response": "true",
+        "id.token.signed.response.alg": "EdDSA",
+        "pkce.code.challenge.method": "S256",
+        "use.refresh.tokens": "false"
+      },
+      "clientId": "f22-loopback",
+      "directAccessGrantsEnabled": false,
+      "enabled": true,
+      "implicitFlowEnabled": false,
+      "optionalClientScopes": [
+        "groups"
+      ],
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "false",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "false"
+          },
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "false",
+            "claim.name": "auth_time",
+            "id.token.claim": "true",
+            "jsonType.label": "long",
+            "user.session.note": "AUTH_TIME",
+            "userinfo.token.claim": "false"
+          },
+          "name": "auth_time",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "false",
+            "claim.name": "purpose",
+            "claim.value": "login",
+            "id.token.claim": "true",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "false"
+          },
+          "name": "purpose",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "false",
+            "claim.name": "tenant",
+            "claim.value": "lab",
+            "id.token.claim": "false",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          },
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        },
+        {
+          "config": {
+            "access.token.claim": "false",
+            "claim.name": "issuer",
+            "claim.value": "https://idp.jit-lab.home.arpa:8443/realms/f22",
+            "id.token.claim": "false",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          },
+          "name": "issuer",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper"
+        }
+      ],
+      "publicClient": true,
+      "redirectUris": [
+        "https://127.0.0.1:1/callback"
+      ],
+      "standardFlowEnabled": true
+    }
+  ],
+  "components": {
+    "org.keycloak.keys.KeyProvider": [
+      {
+        "config": {
+          "active": [
+            "true"
+          ],
+          "eddsaEllipticCurveKey": [
+            "Ed25519"
+          ],
+          "enabled": [
+            "true"
+          ],
+          "priority": [
+            "200"
+          ]
+        },
+        "name": "fixture-signing",
+        "providerId": "eddsa-generated"
+      }
+    ]
+  },
+  "enabled": true,
+  "groups": [
+    {
+      "name": "readers"
+    }
+  ],
+  "realm": "f22",
+  "sslRequired": "all"
+}

@@ -1,0 +1,57 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: jit-idp-lab-ca
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  isCA: true
+  commonName: jit-idp-lab private CA
+  secretName: jit-idp-lab-ca
+  duration: 43800h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: jit-idp-lab-ca
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  ca:
+    secretName: jit-idp-lab-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pg
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretName: pg-tls
+  dnsNames:
+    - pg.jit-idp-lab.svc
+    - pg.jit-idp-lab.svc.cluster.local
+  issuerRef:
+    name: jit-idp-lab-ca
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: keycloak
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretName: keycloak-tls
+  dnsNames:
+    - idp.jit-lab.home.arpa
+  issuerRef:
+    name: jit-idp-lab-ca
+    kind: Issuer
