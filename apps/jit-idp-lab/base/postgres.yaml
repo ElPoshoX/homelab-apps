@@ -41,7 +41,10 @@ data:
   ready.sh: |
     #!/bin/sh
     set -eu
-    test "$(psql -X -U postgres -d postgres -tAc "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'keycloak') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keycloak' AND rolcanlogin AND NOT rolsuper)")" = t
+    query="SELECT current_setting('listen_addresses') <> '' AND
+      EXISTS (SELECT 1 FROM pg_database WHERE datname = 'keycloak') AND
+      EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'keycloak' AND rolcanlogin AND NOT rolsuper)"
+    test "$(psql -X -U postgres -d postgres -tAc "$query")" = t
 ---
 apiVersion: apps/v1
 kind: StatefulSet

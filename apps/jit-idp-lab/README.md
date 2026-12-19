@@ -41,7 +41,10 @@ The initial GitOps revision carries a SOPS encrypted bootstrap admin
 credential and mounts the user-free realm read-only. After verifying
 import and securing private administration, submit a reviewed follow-up
 revision that removes the bootstrap environment references, import
-argument, and import mount. Keep the realm and database intact.
+argument, import mount, and bootstrap Secret template. Delete the
+temporary bootstrap administrator only after a replacement private
+administrator works, then verify the retired account cannot log in.
+Keep the realm and database intact.
 
 Independently provision the SHA-256 TLS leaf DER pin and raw Ed25519
 public-key pin from trusted operator material. Check the full ADR-024
