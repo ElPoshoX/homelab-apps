@@ -60,6 +60,8 @@ spec:
       app.kubernetes.io/name: pg
   template:
     metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: "2026-12-19T02:27:00Z"
       labels:
         app.kubernetes.io/name: pg
     spec:
