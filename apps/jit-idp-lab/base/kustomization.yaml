@@ -9,7 +9,3 @@ resources:
   - secrets.sops.yaml
   - postgres.yaml
   - keycloak.yaml
-configMapGenerator:
-  - name: f22-realm
-    files:
-      - f22-realm.json

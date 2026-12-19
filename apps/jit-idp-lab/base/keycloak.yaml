@@ -42,7 +42,7 @@ spec:
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.8.3@sha256:d4b6ba7b426d96b94d4b47d631d6eaa435c86a4857785491522aec92c51bc222
-          args: [start, --import-realm]
+          args: [start]
           env:
             - {name: KC_DB, value: postgres}
             - {name: KC_DB_URL, value: "jdbc:postgresql://pg.jit-idp-lab.svc:5432/keycloak?sslmode=verify-full&sslrootcert=/run/db/ca.pem"}
@@ -60,16 +60,6 @@ spec:
             - {name: KC_HTTPS_CERTIFICATE_KEY_FILE, value: /run/tls/tls.key}
             - {name: KC_HEALTH_ENABLED, value: "true"}
             - {name: KC_CACHE, value: local}
-            - name: KC_BOOTSTRAP_ADMIN_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: keycloak-bootstrap
-                  key: username
-            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: keycloak-bootstrap
-                  key: password
           ports:
             - {name: https, containerPort: 8443}
             - {name: management, containerPort: 9000}
@@ -110,9 +100,6 @@ spec:
             - name: db-ca
               mountPath: /run/db
               readOnly: true
-            - name: realm-import
-              mountPath: /opt/keycloak/data/import
-              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -126,8 +113,5 @@ spec:
             items:
               - key: ca.crt
                 path: ca.pem
-        - name: realm-import
-          configMap:
-            name: f22-realm
         - name: tmp
           emptyDir: {}
