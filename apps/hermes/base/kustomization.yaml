@@ -29,6 +29,12 @@ resources:
   - network-policy.yaml
   - vault-git-fetch-only-job.yaml
 
+images:
+  - name: nousresearch/hermes-agent
+    newName: nousresearch/hermes-agent
+    newTag: v1.0.8
+    digest: sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
+
 configMapGenerator:
   - name: hermes-incident-policy
     files:
