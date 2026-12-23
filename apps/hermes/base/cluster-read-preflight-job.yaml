@@ -1,0 +1,119 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kepler-cluster-read-preflight-20261223
+  labels:
+    app: kepler-cluster-read-preflight
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 180
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app: kepler-cluster-read-preflight
+    spec:
+      serviceAccountName: kepler-cluster-reader
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      containers:
+        - name: read-only-check
+          image: ghcr.io/elposhox/kepler-executor@sha256:cfb5e8b9bef319f7d39a17967740c5d24ac05297afb4d33ff6be247b806c466c
+          imagePullPolicy: IfNotPresent
+          command: [python3, -c]
+          args:
+            - |
+              import json
+              import os
+              import ssl
+              import urllib.error
+              import urllib.request
+
+              root = "/var/run/secrets/kubernetes.io/serviceaccount"
+              with open(f"{root}/token", encoding="utf-8") as source:
+                  token = source.read().strip()
+              host = os.environ["KUBERNETES_SERVICE_HOST"]
+              port = os.environ.get("KUBERNETES_SERVICE_PORT", "443")
+              context = ssl.create_default_context(cafile=f"{root}/ca.crt")
+
+              def get(path):
+                  request = urllib.request.Request(
+                      f"https://{host}:{port}{path}",
+                      headers={"Authorization": f"Bearer {token}"},
+                      method="GET",
+                  )
+                  try:
+                      with urllib.request.urlopen(request, context=context, timeout=15) as response:
+                          return response.status, json.load(response)
+                  except urllib.error.HTTPError as error:
+                      return error.code, None
+
+              status, pods = get("/api/v1/namespaces/hermes/pods?limit=1")
+              assert status == 200, f"pods GET returned {status}"
+              print(json.dumps({"probe": "pods GET", "status": status, "items": len(pods["items"])}), flush=True)
+              status, _ = get("/api/v1/namespaces/hermes/secrets?limit=1")
+              assert status == 403, f"secrets GET returned {status} (expected 403)"
+              print(json.dumps({"probe": "secrets GET", "status": status}), flush=True)
+              for namespace, kind in (("argocd", "deployments"), ("argocd", "statefulsets"), ("hermes", "deployments")):
+                  status, response = get(f"/apis/apps/v1/namespaces/{namespace}/{kind}")
+                  assert status == 200, f"{namespace}/{kind} GET returned {status}"
+                  for item in response["items"]:
+                      spec = item["spec"]
+                      print(json.dumps({
+                          "kind": kind,
+                          "namespace": namespace,
+                          "name": item["metadata"]["name"],
+                          "desired": spec.get("replicas", 1),
+                          "ready": item.get("status", {}).get("readyReplicas", 0),
+                          "images": [container["image"] for container in spec["template"]["spec"]["containers"]],
+                      }), flush=True)
+              status, response = get("/apis/argoproj.io/v1alpha1/namespaces/argocd/applications")
+              assert status == 200, f"Argo applications GET returned {status}"
+              for item in response["items"]:
+                  name = item["metadata"]["name"]
+                  if name in ("hermes-homelab", "argocd-self-managed"):
+                      state = item.get("status", {})
+                      print(json.dumps({
+                          "application": name,
+                          "revision": state.get("sync", {}).get("revision"),
+                          "sync": state.get("sync", {}).get("status"),
+                          "health": state.get("health", {}).get("status"),
+                      }), flush=True)
+              print("cluster-read-preflight complete=true", flush=True)
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: kube-api
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+      volumes:
+        - name: kube-api
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
