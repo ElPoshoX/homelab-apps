@@ -26,7 +26,6 @@ spec:
               - serviceAccountToken:
                   path: token
                   expirationSeconds: 3600
-                  mode: 0440
               - configMap:
                   name: kube-root-ca.crt
                   items:
