@@ -9,9 +9,6 @@ spec:
       # Keep implicit token mounting disabled. Mount only the short-lived
       # projected token required by the read-only cluster preflight.
       automountServiceAccountToken: false
-      securityContext:
-        fsGroup: 3000
-        fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: executor
           volumeMounts:
@@ -21,7 +18,7 @@ spec:
       volumes:
         - name: kube-api-readonly
           projected:
-            defaultMode: 0440
+            defaultMode: 0444
             sources:
               - serviceAccountToken:
                   path: token
