@@ -24,7 +24,6 @@ resources:
   - deployment.yaml
   - executor-deployment.yaml
   - executor-audit-rbac.yaml
-  - cluster-read-preflight-job.yaml
   - service.yaml
   - ingress.yaml
   - network-policy.yaml
