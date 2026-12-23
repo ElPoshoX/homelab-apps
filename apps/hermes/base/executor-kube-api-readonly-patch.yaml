@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kepler-executor
+spec:
+  template:
+    spec:
+      serviceAccountName: kepler-cluster-reader
+      # Keep implicit token mounting disabled. Mount only the short-lived
+      # projected token required by the read-only cluster preflight.
+      automountServiceAccountToken: false
+      containers:
+        - name: executor
+          volumeMounts:
+            - name: kube-api-readonly
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
+      volumes:
+        - name: kube-api-readonly
+          projected:
+            defaultMode: 0444
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+              - configMap:
+                  name: kube-root-ca.crt
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+              - downwardAPI:
+                  items:
+                    - path: namespace
+                      fieldRef:
+                        fieldPath: metadata.namespace

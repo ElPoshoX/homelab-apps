@@ -23,6 +23,7 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - executor-deployment.yaml
+  - executor-audit-rbac.yaml
   - service.yaml
   - ingress.yaml
   - network-policy.yaml
@@ -61,6 +62,7 @@ configMapGenerator:
       - vault-synthesize=vault-skills/vault-synthesize.md
 patches:
   - path: github-actions-rollout-patch.yaml
+  - path: executor-kube-api-readonly-patch.yaml
 
 generatorOptions:
   disableNameSuffixHash: true
